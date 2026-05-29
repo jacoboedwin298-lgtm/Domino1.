@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dominó VIP - Casino Edition</title>
+    <style>
+        /* === ESTILOS BASE Y VARIABLES PREMIUM === */
+        :root {
+            --bg-dark: #0f172a; --table-green: #14532d; --table-border: #d97706;
+            --tile-bg: #f8fafc; --dot-color: #1e293b; --menu-bg: rgba(15, 23, 42, 0.95);
+            --tile-back: #334155; --neon-blue: #3b82f6; --neon-gold: #facc15;
+        }
+
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-dark); color: white; display: flex; flex-direction: column;
+            height: 100vh; overflow: hidden;
+        }
+
+        /* === MENÚ NEÓN LLAMATIVO === */
+        .overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 100;
+            display: flex; justify-content: center; align-items: center; backdrop-filter: blur(8px);
+        }
+        .menu-card {
+            background: var(--menu-bg); border: 2px solid var(--neon-blue);
+            border-radius: 25px; padding: 40px; text-align: center; max-width: 500px; width: 90%;
+            box-shadow: 0 0 30px rgba(59, 130, 246, 0.5), inset 0 0 20px rgba(59, 130, 246, 0.2);
+            animation: floatMenu 3s ease-in-out infinite alternate;
+        }
+        @keyframes floatMenu {
+            0% { transform: translateY(-5px); box-shadow: 0 0 20px rgba(59, 130, 246, 0.4); }
+            100% { transform: translateY(5px); box-shadow: 0 0 40px rgba(59, 130, 246, 0.8); }
+        }
+
+        .menu-card h1 { 
+            color: transparent; font-size: 3em; margin-bottom: 5px;
+            background-image: linear-gradient(to right, #facc15, #f59e0b);
+            -webkit-background-clip: text; background-clip: text;
+            text-shadow: 0 0 10px rgba(250, 204, 21, 0.3);
+        }
+        .hidden { display: none !important; }
+
+        .rules-text {
+            background: rgba(0,0,0,0.3); padding: 20px; border-radius: 10px;
+            text-align: left; font-size: 15px; line-height: 1.5; margin: 20px 0;
+            border-left: 4px solid #3b82f6;
+        }
+
+        /* Controles de menú */
+        .menu-controls { display: flex; flex-direction: column; gap: 15px; margin: 25px 0; }
+        .diff-selector { background: #0f172a; color: white; padding: 12px; border-radius: 10px; border: 1px solid var(--neon-blue); font-size: 16px; width: 100%; outline: none; cursor: pointer; }
+
+        /* === PANTALLA DE RESULTADOS Y ANIMACIONES === */
+        #result-screen { flex-direction: column; text-align: center; }
+        .win-text {
+            font-size: 4em; color: var(--neon-gold); text-shadow: 0 0 20px var(--neon-gold), 0 0 40px #f59e0b;
+            animation: popIn 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards, pulseGold 2s infinite alternate;
+        }
+        .lose-text {
+            font-size: 4em; color: #ef4444; text-shadow: 0 0 20px #ef4444, 0 0 40px #b91c1c;
+            animation: popIn 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        @keyframes popIn { 0% { transform: scale(0.5); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+        @keyframes pulseGold { 100% { text-shadow: 0 0 40px var(--neon-gold), 0 0 60px #f59e0b; } }
+        
+        /* Efecto de temblor al perder */
+        .screen-shake { animation: shakeScreen 0.5s; background: rgba(100, 0, 0, 0.5) !important; }
+        @keyframes shakeScreen {
+            0% { transform: translate(1px, 1px) rotate(0deg); }
+            20% { transform: translate(-3px, 0px) rotate(1deg); }
+            40% { transform: translate(1px, -2px) rotate(-1deg); }
+            60% { transform: translate(-3px, 1px) rotate(0deg); }
+            80% { transform: translate(2px, 1px) rotate(1deg); }
+            100% { transform: translate(0px, 0px) rotate(0deg); }
+        }
+
+        /* === BOTONES === */
+        .btn {
+            padding: 14px 30px; font-size: 18px; font-weight: bold; color: white;
+            border: none; border-radius: 12px; cursor: pointer; transition: 0.3s;
+            text-transform: uppercase; letter-spacing: 1px;
+        }
+        .btn:active { transform: scale(0.95); }
+        .btn-play { background: linear-gradient(45deg, #2563eb, #3b82f6); width: 100%; box-shadow: 0 5px 15px rgba(59,130,246,0.4); }
+        .btn-play:hover { box-shadow: 0 5px 25px rgba(59,130,246,0.7); }
+        
+        .btn-draw { background: linear-gradient(45deg, #f59e0b, #d97706); box-shadow: 0 5px 15px rgba(245,158,11,0.3); }
+        .btn-draw:hover { box-shadow: 0 5px 20px rgba(245,158,11,0.6); }
+        .btn-pass { background: linear-gradient(45deg, #ef4444, #dc2626); box-shadow: 0 5px 15px rgba(239,68,68,0.3); }
+        .btn-pass:hover { box-shadow: 0 5px 20px rgba(239,68,68,0.6); }
+        .btn-draw:disabled, .btn-pass:disabled { background: #475569; cursor: not-allowed; box-shadow: none; opacity: 0.6; }
+
+        /* === HEADER Y MESA === */
+        header { display: flex; justify-content: space-between; align-items: center; padding: 10px 30px; background: rgba(0,0,0,0.6); border-bottom: 1px solid #1e293b; }
+        .logo { font-size: 22px; font-weight: 900; color: var(--neon-gold); }
+        .status-badge { background: #3b82f6; padding: 8px 20px; border-radius: 20px; font-weight: bold; font-size: 16px; transition: 0.3s; box-shadow: 0 0 10px rgba(59,130,246,0.5); }
+        .pozo-info { font-weight: bold; color: #facc15; font-size: 16px; background: rgba(250,204,21,0.1); padding: 8px 15px; border-radius: 10px; border: 1px solid #facc15;}
+
+        .game-area {
+            flex: 1; display: grid; padding: 10px 20px; gap: 10px;
+            grid-template-columns: 140px 1fr 140px; grid-template-rows: auto 1fr;
+            grid-template-areas: ". top ." "left center right";
+        }
+
+        .cpu {
+            background: #0f172a; border-radius: 12px; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; padding: 10px; text-align: center;
+            border: 2px solid #334155; transition: 0.3s;
+        }
+        .cpu.active-turn { border-color: var(--neon-gold); box-shadow: 0 0 20px rgba(250, 204, 21, 0.3); background: #1e293b; }
+        .cpu-top { grid-area: top; justify-self: center; width: 300px; flex-direction: row; gap: 15px; }
+        .cpu-left { grid-area: left; }
+        .cpu-right { grid-area: right; }
+        
+        .cpu-info { font-weight: bold; font-size: 14px; margin-bottom: 8px; color: #94a3b8; }
+        
+        .cpu-hand { display: flex; gap: 4px; justify-content: center; align-items: center; flex-wrap: wrap; }
+        .cpu-top .cpu-hand { flex-direction: row; }
+        .cpu-left .cpu-hand, .cpu-right .cpu-hand { flex-direction: column; }
+        
+        .domino-back { 
+            background: var(--tile-back); border-radius: 3px; border: 1px solid #000; 
+            box-shadow: inset 0 0 8px rgba(0,0,0,0.9); display: flex; justify-content: center; align-items: center;
+        }
+        .cpu-top .domino-back { width: 20px; height: 35px; }
+        .cpu-left .domino-back, .cpu-right .domino-back { width: 35px; height: 20px; }
+        .domino-back::after { content: '♦'; font-size: 12px; color: rgba(255,255,255,0.1); }
+
+        /* === MESA CENTRAL GRID RESPONSIVA === */
+        .table-center {
+            grid-area: center; background: radial-gradient(circle, #065f46 0%, #064e3b 100%);
+            border: 6px solid var(--table-border); border-radius: 30px; 
+            box-shadow: inset 0 0 50px rgba(0,0,0,0.8), 0 10px 30px rgba(0,0,0,0.5);
+            padding: 20px; overflow: hidden; /* Ocultamos overflow para que la serpiente se vea limpia */
+            position: relative; /* Para posicionamiento absoluto si se prefiere */
+        }
+        
+        /* Contenedor del camino de serpiente (Grid de precisión) */
+        .snake-board {
+            display: grid; 
+            grid-template-columns: repeat(12, 1fr); /* 12 columnas */
+            grid-template-rows: repeat(8, 1fr); /* 8 filas */
+            gap: 1px; /* Espaciado mínimo */
+            max-width: 1000px; max-height: 100%;
+            margin: auto;
+            position: relative;
+        }
+
+        /* === ZONA DEL JUGADOR Y FICHAS === */
+        .player-zone { background: #0f172a; padding: 15px; border-top: 2px solid #1e293b; display: flex; flex-direction: column; align-items: center; gap: 10px; z-index: 10; }
+        .hand { display: flex; gap: 10px; overflow-x: auto; max-width: 100%; padding: 15px 5px; min-height: 120px; }
+        .controls { display: flex; gap: 15px; }
+        
+        .domino {
+            width: 46px; height: 92px; background: var(--tile-bg); border-radius: 6px;
+            display: flex; flex-direction: column; box-shadow: 2px 5px 10px rgba(0,0,0,0.5);
+            cursor: pointer; transition: 0.2s; border: 1px solid #cbd5e1; flex-shrink: 0;
+            position: relative;
+        }
+        
+        /* Fichas en mesa: posicionadas en Grid y más pequeñas */
+        .snake-board .domino { 
+            cursor: default; transform: scale(0.65); /* Aún más pequeñas para que quepan */
+            position: absolute; width: 44px; height: 88px;
+        }
+        
+        /* Rotaciones de camino */
+        .domino.horizontal { transform: rotate(90deg) scale(0.65); }
+        .domino.down { transform: rotate(180deg) scale(0.65); }
+        .domino.up { transform: rotate(0deg) scale(0.65); }
+        .domino.right { transform: rotate(90deg) scale(0.65); }
+        .domino.left { transform: rotate(270deg) scale(0.65); }
+
+        .hand .domino:hover { transform: translateY(-12px); box-shadow: 0 15px 20px rgba(0,0,0,0.6); border-color: var(--neon-blue); }
+
+        .half { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); padding: 4px; gap: 2px; align-items: center; justify-items: center; }
+        .divider { height: 2px; background: #94a3b8; width: 80%; align-self: center; margin: 0 auto; box-shadow: 0 1px 1px rgba(255,255,255,0.8); }
+        .dot { width: 9px; height: 9px; background: var(--dot-color); border-radius: 50%; box-shadow: inset 1px 1px 2px rgba(255,255,255,0.7); }
+        .dot.hidden { visibility: hidden; }
+    </style>
+</head>
+<body>
+
+    <div id="start-menu" class="overlay">
+        <div class="menu-card" id="menu-main">
+            <h1>DOMINÓ VIP</h1>
+            <p style="color: #94a3b8; font-size: 1.1em;">Casino VIP • 4 Jugadores</p>
+            
+            <div class="menu-controls">
+                <div>
+                    <label style="display:block; text-align:left; margin-bottom:5px; color:var(--neon-blue); font-weight:bold;">Inteligencia de la IA:</label>
+                    <select id="diff-select" class="diff-selector">
+                        <option value="easy">Modo Novato (Fácil)</option>
+                        <option value="normal" selected>Modo Casino (Normal)</option>
+                        <option value="hard">Modo Maestro (Difícil)</option>
+                    </select>
+                </div>
+                <button class="btn btn-play" onclick="startGame()">▶ ENTRAR A LA MESA</button>
+                <button class="btn btn-rules" onclick="toggleRules(true)" style="margin-top: 15px; background:transparent; border:1px solid var(--neon-blue);">📜 Ver Reglas</button>
+            </div>
+        </div>
+
+        <div class="menu-card hidden" id="menu-rules">
+            <h2 style="color: #facc15;">Reglas de la Mesa</h2>
+            <div class="rules-text">
+                <b>1. Repartición:</b> 5 fichas a cada uno (quedan 8 para el pozo).<br><br>
+                <b>2. Conexión:</b> Coincide los números en los extremos de la mesa.<br><br>
+                <b>3. Robar:</b> Roba del pozo hasta que tengas una ficha válida.<br><br>
+                <b>4. Pasar:</b> Pasa tu turno si no tienes fichas válidas y el pozo está vacío.<br><br>
+                <b>5. IA:</b> Ajusta la dificultad en el menú.
+            </div>
+            <button class="btn btn-play" onclick="toggleRules(false)">Entendido</button>
+        </div>
+    </div>
+
+    <div id="result-screen" class="overlay hidden">
+        <div id="result-content">
+            <h1 id="result-title" class="win-text">¡GANASTE!</h1>
+            <p id="result-subtitle" style="font-size: 1.5em; margin-bottom: 30px;">Eres el rey del casino.</p>
+        </div>
+        <button class="btn btn-play" style="width: auto;" onclick="location.reload()">Jugar de Nuevo</button>
+    </div>
+
+    <header>
+        <div class="logo">🎲 DOMINÓ VIP</div>
+        <div class="pozo-info">🗃️ Pozo: <span id="pozo-count">8</span></div>
+        <div class="status-badge" id="game-status">Preparando...</div>
+    </header>
+
+    <div class="game-area">
+        <div class="cpu cpu-left" id="ui-cpu3">
+            <div class="cpu-info">🤖 CPU 3</div>
+            <div class="cpu-hand" id="hand-cpu3"></div>
+        </div>
+        
+        <div class="cpu cpu-top" id="ui-cpu2">
+            <div class="cpu-info">🤖 CPU 2</div>
+            <div class="cpu-hand" id="hand-cpu2"></div>
+        </div>
+        
+        <div class="cpu cpu-right" id="ui-cpu1">
+            <div class="cpu-info">🤖 CPU 1</div>
+            <div class="cpu-hand" id="hand-cpu1"></div>
+        </div>
+
+        <div class="table-center">
+            <div class="snake-board" id="board"></div>
+        </div>
+    </div>
+
+    <div class="player-zone">
+        <div class="hand" id="hand"></div>
+        <div class="controls">
+            <button class="btn btn-draw" id="btn-draw" onclick="playerDraw()" disabled>📥 Robar</button>
+            <button class="btn btn-pass" id="btn-pass" onclick="playerPass()" disabled>⏭️ Pasar</button>
+        </div>
+    </div>
+
+    <script>
+        // --- ESTADO Y LÓGICA DEL JUEGO ---
+        let hands = { player: [], cpu1: [], cpu2: [], cpu3: [] };
+        let boneyard = []; 
+        let boardTiles = []; // Guarda objetos: { tile: [a,b], flipped: boolean, isDouble: boolean }
+        let leftEnd = null; let rightEnd = null;
+        let gameDifficulty = 'normal';
+        
+        const turnOrder = ['player', 'cpu1', 'cpu2', 'cpu3'];
+        let currentTurnIndex = 0; 
+        let isGameActive = false;
+
+        // --- SISTEMA DE CAMINO DE SERPIENTE (Precisión Grid) ---
+        // Definimos slots de 0 a, por ejemplo, 60.
+        // Cada slot tiene una posición grid (col, row) y una rotación.
+        // La primera ficha (doble más alto) irá al centro de la primera fila.
+        const pathDefinitions = [];
+        const cols = 12; const rows = 8;
+        
+        // Generamos el camino de serpiente de 0 a (cols * rows)
+        for (let r = 0; r < rows; r++) {
+            if (r % 2 === 0) { // Fila par: izquierda a derecha
+                for (let c = 0; c < cols; c++) {
+                    let rotation = (c === cols - 1) ? 'down' : 'right'; // Giro al final
+                    if(r === rows - 1 && c === cols -1) rotation = 'last'; // Fin
+                    pathDefinitions.push({ col: c, row: r, rotation: rotation });
+                }
+            } else { // Fila impar: derecha a izquierda
+                for (let c = cols - 1; c >= 0; c--) {
+                    let rotation = (c === 0) ? 'down' : 'left'; // Giro al final
+                    if(r === rows - 1 && c === 0) rotation = 'last'; // Fin
+                    pathDefinitions.push({ col: c, row: r, rotation: rotation });
+                }
+            }
+        }
+
+        // Puntos de entrada para las puntas de la serpiente
+        let leftSlotIdx = 0; let rightSlotIdx = 0;
+
+        // --- SISTEMA DE PUNTOS (Pips) ---
+        function getHalfHTML(num) {
+            const layouts = {
+                0: [0,0,0, 0,0,0, 0,0,0], 1: [0,0,0, 0,1,0, 0,0,0],
+                2: [1,0,0, 0,0,0, 0,0,1], 3: [1,0,0, 0,1,0, 0,0,1],
+                4: [1,0,1, 0,0,0, 1,0,1], 5: [1,0,1, 0,1,0, 1,0,1],
+                6: [1,0,1, 1,0,1, 1,0,1]
+            };
+            let html = '<div class="half">';
+            layouts[num].forEach(dot => { html += `<div class="dot ${dot === 0 ? 'hidden' : ''}"></div>`; });
+            html += '</div>'; return html;
+        }
+
+        // --- RENDERIZADO VISUAL ---
+        function renderBoard() {
+            const boardDiv = document.getElementById('board');
+            boardDiv.innerHTML = '';
+            
+            boardTiles.forEach((item, index) => {
+                const dom = document.createElement('div');
+                dom.className = 'domino';
+                
+                // Mapeo lineal del índice de la cadena al índice del camino de serpiente
+                // El primer tile va al slot `leftSlotIdx`.
+                let slotIdx = leftSlotIdx + index;
+                let pathInfo = pathDefinitions[slotIdx];
+                
+                // Posicionamiento Grid
+                dom.style.gridColumn = pathInfo.col + 1;
+                dom.style.gridRow = pathInfo.row + 1;
+
+                // Rotación basada en el camino y si es doble
+                if (item.isDouble) {
+                    dom.classList.add('up'); // Los dobles siempre verticales
+                } else {
+                    // Si no es doble, sigue la dirección del camino
+                    // Se debe inclinar 90 grados para ser horizontal, luego aplicar rotación del camino
+                    dom.classList.add('right'); // Base: horizontal
+                    if (pathInfo.rotation === 'left') dom.classList.add('down'); // Invertimos
+                    if (pathInfo.rotation === 'down' || pathInfo.rotation === 'up') dom.classList.remove('right'); // No son horizontales en giros
+                }
+                
+                // Renderizado de puntos respetando el volteado
+                if (item.flipped) dom.innerHTML = getHalfHTML(item.tile[1]) + '<div class="divider"></div>' + getHalfHTML(item.tile[0]);
+                else dom.innerHTML = getHalfHTML(item.tile[0]) + '<div class="divider"></div>' + getHalfHTML(item.tile[1]);
+                
+                boardDiv.appendChild(dom);
+            });
+            document.getElementById('pozo-count').innerText = boneyard.length;
+        }
+
+        function renderHands() {
+            // Render jugador
+            const handDiv = document.getElementById('hand');
+            handDiv.innerHTML = '';
+            hands.player.forEach((tile, index) => {
+                const dom = document.createElement('div');
+                dom.className = 'domino';
+                dom.innerHTML = getHalfHTML(tile[0]) + '<div class="divider"></div>' + getHalfHTML(tile[1]);
+                dom.addEventListener('click', () => attemptPlay('player', index));
+                handDiv.appendChild(dom);
+            });
+            
+            // Render CPUs (Dorso)
+            ['cpu1', 'cpu2', 'cpu3'].forEach(cpu => {
+                const cpuHandDiv = document.getElementById(`hand-${cpu}`);
+                cpuHandDiv.innerHTML = '';
+                for(let i=0; i<hands[cpu].length; i++) {
+                    const backTile = document.createElement('div');
+                    backTile.className = 'domino-back';
+                    cpuHandDiv.appendChild(backTile);
+                }
+            });
+        }
+
+        function setStatus(text, color = '#3b82f6', glow = 'rgba(59,130,246,0.5)') {
+            const badge = document.getElementById('game-status');
+            badge.innerText = text;
+            badge.style.backgroundColor = color;
+            badge.style.boxShadow = `0 0 15px ${glow}`;
+        }
+
+        function highlightActivePlayer(playerId) {
+            document.querySelectorAll('.cpu').forEach(el => el.classList.remove('active-turn'));
+            if (playerId !== 'player' && playerId !== 'none') {
+                document.getElementById('ui-' + playerId).classList.add('active-turn');
+            }
+        }
+
+        // --- LÓGICA DE MOVIMIENTOS ---
+        function getValidSide(tile) {
+            if (boardTiles.length === 0) return 'first'; 
+            if (tile[0] === rightEnd || tile[1] === rightEnd) return 'right';
+            if (tile[0] === leftEnd || tile[1] === leftEnd) return 'left';
+            return null; 
+        }
+
+        function playTileOnBoard(tile, side) {
+            let isDouble = (tile[0] === tile[1]);
+            
+            if (side === 'first') {
+                boardTiles.push({ tile: tile, flipped: false, isDouble: isDouble });
+                leftEnd = tile[0]; rightEnd = tile[1];
+                leftSlotIdx = 5; rightSlotIdx = 5; // Iniciamos en slot central de fila 1
+            } else if (side === 'right') {
+                if (tile[0] === rightEnd) { boardTiles.push({ tile: tile, flipped: false, isDouble: isDouble }); rightEnd = tile[1]; } 
+                else { boardTiles.push({ tile: tile, flipped: true, isDouble: isDouble }); rightEnd = tile[0]; }
+                rightSlotIdx++;
+            } else if (side === 'left') {
+                // Para conectar a la izquierda en la serpiente, debemos retroceder un slot
+                // y "voltear" lógicamente la ficha para que coincida.
+                if (tile[1] === leftEnd) { boardTiles.unshift({ tile: tile, flipped: false, isDouble: isDouble }); leftEnd = tile[0]; } 
+                else { boardTiles.unshift({ tile: tile, flipped: true, isDouble: isDouble }); leftEnd = tile[1]; }
+                leftSlotIdx--;
+            }
+        }
+
+        function attemptPlay(playerStr, index) {
+            if (turnOrder[currentTurnIndex] !== playerStr || !isGameActive) return;
+            
+            let tile = hands[playerStr][index];
+            let side = getValidSide(tile);
+            
+            if (side !== null) {
+                hands[playerStr].splice(index, 1);
+                playTileOnBoard(tile, side);
+                renderHands(); renderBoard();
+                checkWinCondition(playerStr);
+            } else if (playerStr === 'player') {
+                alert("Esa ficha no conecta en la mesa.");
+            }
+        }
+
+        // --- ROBAR Y PASAR JUGADOR ---
+        window.playerDraw = function() {
+            if (turnOrder[currentTurnIndex] !== 'player' || boneyard.length === 0) return;
+            let hasValidMove = hands.player.some(tile => getValidSide(tile) !== null);
+            if (hasValidMove) { alert("No puedes robar, ¡tienes una ficha que puedes jugar!"); return; }
+            
+            hands.player.push(boneyard.pop());
+            renderHands(); renderBoard();
+            if (boneyard.length === 0) document.getElementById('btn-draw').disabled = true;
+        }
+
+        window.playerPass = function() {
+            if (turnOrder[currentTurnIndex] !== 'player') return;
+            let hasValidMove = hands.player.some(tile => getValidSide(tile) !== null);
+            if (hasValidMove) { alert("¡Aún tienes fichas que puedes jugar!"); return; }
+            if (boneyard.length > 0) { alert("¡Aún hay fichas en el pozo! Debes robar."); return; }
+            advanceTurn();
+        }
+
+        // --- SISTEMA DE TURNOS E IA ---
+        function advanceTurn() {
+            if (!isGameActive) return;
+            
+            currentTurnIndex = (currentTurnIndex + 1) % 4;
+            let activePlayer = turnOrder[currentTurnIndex];
+            
+            highlightActivePlayer(activePlayer);
+            
+            let isPlayer = (activePlayer === 'player');
+            document.getElementById('btn-pass').disabled = !isPlayer;
+            document.getElementById('btn-draw').disabled = (!isPlayer || boneyard.length === 0);
+
+            if (isPlayer) {
+                setStatus('TU TURNO', '#22c55e', 'rgba(34,197,94,0.6)');
+            } else {
+                setStatus('IA Pensando...', '#ef4444', 'rgba(239,68,68,0.6)');
+                setTimeout(() => doCPUTurn(activePlayer), 1200);
+            }
+        }
+
+        function doCPUTurn(cpuId) {
+            if (!isGameActive) return;
+            
+            // Lógica de robar de la IA
+            let validMoves = [];
+            let checkMoves = () => {
+                validMoves = [];
+                for (let i = 0; i < hands[cpuId].length; i++) {
+                    let side = getValidSide(hands[cpuId][i]);
+                    if (side !== null) validMoves.push({ index: i, tile: hands[cpuId][i], side: side });
+                }
+            };
+            
+            checkMoves();
+            while (validMoves.length === 0 && boneyard.length > 0) {
+                hands[cpuId].push(boneyard.pop());
+                checkMoves();
+            }
+            renderHands(); renderBoard();
+
+            if (validMoves.length > 0) {
+                let moveToPlay = validMoves[0]; // Normal
+                if (gameDifficulty === 'easy') {
+                    moveToPlay = validMoves[Math.floor(Math.random() * validMoves.length)];
+                } else if (gameDifficulty === 'hard') {
+                    validMoves.sort((a, b) => (b.tile[0]+b.tile[1]) - (a.tile[0]+a.tile[1]));
+                    moveToPlay = validMoves[0];
+                }
+                setTimeout(() => attemptPlay(cpuId, moveToPlay.index), 800);
+            } else {
+                advanceTurn(); // Pasa
+            }
+        }
+
+        // --- ANIMACIONES DE FIN DE JUEGO ---
+        function showGameEnd(winner) {
+            isGameActive = false;
+            highlightActivePlayer('none');
+            
+            const screen = document.getElementById('result-screen');
+            const title = document.getElementById('result-title');
+            const sub = document.getElementById('result-subtitle');
+            
+            screen.classList.remove('hidden');
+
+            if (winner === 'player') {
+                title.innerText = '¡VICTORIA!';
+                title.className = 'win-text';
+                sub.innerText = 'Dominaste la mesa a la perfección.';
+                setStatus('¡HAS GANADO!', '#facc15', 'rgba(250,204,21,0.8)');
+            } else {
+                title.innerText = 'DERROTA';
+                title.className = 'lose-text';
+                sub.innerText = `Ha ganado ${winner.toUpperCase()}`;
+                setStatus('FIN DEL JUEGO', '#475569', 'transparent');
+                
+                // Efecto de temblor al perder
+                document.body.classList.add('screen-shake');
+            }
+        }
+
+        function checkWinCondition(lastPlayer) {
+            if (hands[lastPlayer].length === 0) {
+                setTimeout(() => showGameEnd(lastPlayer), 500);
+            } else {
+                advanceTurn();
+            }
+        }
+
+        // --- INICIALIZACIÓN ---
+        window.toggleRules = function(show) {
+            document.getElementById('menu-main').classList.toggle('hidden', show);
+            document.getElementById('menu-rules').classList.toggle('hidden', !show);
+        };
+
+        window.startGame = function() {
+            gameDifficulty = document.getElementById('diff-select').value;
+            document.getElementById('start-menu').classList.add('hidden');
+            
+            let allTiles = [];
+            for(let i=0; i<=6; i++) { for(let j=i; j<=6; j++) { allTiles.push([i,j]); } }
+            allTiles.sort(() => Math.random() - 0.5);
+
+            // Repartimos 5 a cada jugador, sobran 8 para el pozo
+            hands.player = allTiles.splice(0, 5);
+            hands.cpu1 = allTiles.splice(0, 5);
+            hands.cpu2 = allTiles.splice(0, 5);
+            hands.cpu3 = allTiles.splice(0, 5);
+            boneyard = allTiles; // Las 8 sobrantes
+
+            boardTiles = []; leftEnd = null; rightEnd = null;
+            isGameActive = true; currentTurnIndex = 0; 
+            leftSlotIdx = 0; rightSlotIdx = 0;
+
+            renderHands(); renderBoard();
+            setStatus('TU TURNO', '#22c55e', 'rgba(34,197,94,0.6)');
+            document.getElementById('btn-pass').disabled = false;
+            document.getElementById('btn-draw').disabled = false;
+        };
+    </script>
+</body>
+</html>
